@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>福井総合病院　打刻</title>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<style>
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: #111;
+  color: #fff;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.wrapper {
+  display: flex;
+  height: calc(100% - 120px);
+}
+
+.section {
+  width: 50%;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+h2 {
+  text-align: center;
+  font-size: 28px;
+  margin-bottom: 10px;
+}
+
+/* 左：テンキー */
+#empInput {
+  width: 100%;
+  height: 70px;
+  font-size: 36px;
+  text-align: center;
+  border-radius: 10px;
+  border: none;
+  margin-bottom: 10px;
+}
+
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.keypad button {
+  height: 80px;
+  font-size: 32px;
+  border-radius: 12px;
+  border: none;
+}
+
+.key { background: #333; color: #fff; }
+.clear { background: #c0392b; color: #fff; }
+
+/* 右：QR */
+#reader {
+  width: 100%;
+  max-width: 420px;
+  margin: auto;
+}
+
+.qr-emp {
+  text-align: center;
+  font-size: 26px;
+  margin-top: 10px;
+}
+
+/* フッター */
+.footer {
+  height: 120px;
+  padding: 15px;
+  box-sizing: border-box;
+}
+
+.buttons {
+  display: flex;
+  gap: 20px;
+}
+
+/* 1ボタン共通 */
+.buttons button {
+  flex: 1;
+  height: 90px;
+  font-size: 32px;
+  border: none;
+  border-radius: 20px;
+  color: #fff;
+  background: #2ecc71;
+}
+
+#result {
+  text-align: center;
+  font-size: 26px;
+  margin-top: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="wrapper">
+
+  <!-- 左：テンキー -->
+  <div class="section">
+    <h2>職員番号</h2>
+    <input id="empInput" readonly placeholder="職員番号を入力してください">
+
+    <div class="keypad">
+      <button class="key" onclick="addNum(1)">1</button>
+      <button class="key" onclick="addNum(2)">2</button>
+      <button class="key" onclick="addNum(3)">3</button>
+      <button class="key" onclick="addNum(4)">4</button>
+      <button class="key" onclick="addNum(5)">5</button>
+      <button class="key" onclick="addNum(6)">6</button>
+      <button class="key" onclick="addNum(7)">7</button>
+      <button class="key" onclick="addNum(8)">8</button>
+      <button class="key" onclick="addNum(9)">9</button>
+      <button class="key" onclick="addNum(0)">0</button>
+      <button class="clear" onclick="clearNum()">クリア</button>
+    </div>
+  </div>
+
+  <!-- 右：QR -->
+  <div class="section">
+    <h2>QRコード打刻</h2>
+
+    <div id="reader"></div>
+
+    <div class="qr-emp">
+      職員番号：<span id="qrEmp">未読取</span>
+    </div>
+  </div>
+
+</div>
+
+<!-- 1ボタン打刻 -->
+<div class="footer">
+  <div class="buttons">
+    <button onclick="oneButtonDakoku()">打　刻（出勤／退勤 自動判定）</button>
+  </div>
+  <div id="result"></div>
+</div>
+
+<script>
+let lock = false;
+let qrEmpId = "";
+
+/* テンキー */
+function addNum(n) {
+  document.getElementById("empInput").value += n;
+}
+function clearNum() {
+  document.getElementById("empInput").value = "";
+}
+
+/* QR */
+const qr = new Html5Qrcode("reader");
+qr.start(
+  { facingMode: "environment" },
+  { fps: 10, qrbox: 250 },
+  text => {
+    if (lock) return;
+    qrEmpId = text;
+    document.getElementById("qrEmp").innerText = text;
+  }
+);
+
+/* 1ボタン出退勤 自動判定 */
+function oneButtonDakoku() {
+  if (lock) return;
+
+  const inputEmp = document.getElementById("empInput").value.trim();
+  const empId = inputEmp || qrEmpId;
+
+  if (!empId) {
+    alert("職員番号を入力またはQRを読み取ってください");
+    return;
+  }
+
+  /* 前回状態を取得（localStorage使用） */
+  const last = localStorage.getItem("status_" + empId);
+
+  /* 自動判定 */
+  let type = "";
+
+  if (last === "出勤") {
+    type = "退勤";
+  } else {
+    type = "出勤";   // 初回または退勤後
+  }
+
+  /* 状態保存 */
+  localStorage.setItem("status_" + empId, type);
+
+  lock = true;
+  const now = new Date().toLocaleString();
+
+  document.getElementById("result").innerHTML =
+    `【${type} 完了】 【職員番号:${empId}】 【${now}】`;
+
+  setTimeout(() => {
+    document.getElementById("empInput").value = "";
+    document.getElementById("qrEmp").innerText = "未読取";
+    document.getElementById("result").innerHTML = "";
+    qrEmpId = "";
+    lock = false;
+  }, 2000);
+}
+</script>
+
+</body>
+</html>
